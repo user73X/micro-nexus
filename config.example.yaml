@@ -1,0 +1,40 @@
+# micro-nexus configuration example.
+# Precedence: defaults < this file < NEXUS_* environment variables.
+# Copy to config.yaml, or pass --config /data/config.yaml.
+
+data_dir: /data
+modules_dir: /app/modules
+host: 0.0.0.0
+port: 8080
+timezone: Asia/Shanghai
+log_level: INFO
+log_db_level: INFO
+admin_username: admin
+# Prefer NEXUS_ADMIN_PASSWORD for the first startup; do not put secrets here.
+# admin_password: "change-me-please"
+session_ttl_hours: 12
+session_absolute_days: 7
+cookie_secure: false
+metrics_enabled: false
+
+limits:
+  max_child_processes: 4
+  startup_timeout_ms: 10000
+  call_timeout_ms: 30000
+  idle_timeout_ms: 60000
+  log_lines_per_minute: 1000
+  max_capability_result_bytes: 1048576
+  max_event_bytes: 262144
+  max_state_value_bytes: 1048576
+
+retention:
+  events_days: 30
+  jobs_days: 30
+  capability_calls_days: 14
+  logs_days: 7
+  audit_days: 180
+
+backup:
+  enabled: true
+  hour: 3
+  keep: 7

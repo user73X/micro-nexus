@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Runtime data
+data/
+tmpdata*/
+pytest-of-*/
+*.db
+*.db-wal
+*.db-shm
+*.key
+.env
+
+# Build scratch
+pip-build-tracker-*/
+pip-install-*/
+pip-unpack-*/
+pip-modern-metadata-*/
+pip-ephem-wheel-cache-*/
+disttest/
+
+# Module virtualenvs
+modules/*/.venv/
+modules/*/__pycache__/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

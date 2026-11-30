@@ -1,0 +1,32 @@
+services:
+  nexus:
+    build: .
+    image: micro-nexus:local
+    container_name: micro-nexus
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      NEXUS_DATA_DIR: /data
+      NEXUS_MODULES_DIR: /app/modules
+      NEXUS_HOST: 0.0.0.0
+      NEXUS_PORT: "8080"
+      NEXUS_TIMEZONE: Asia/Shanghai
+      NEXUS_COOKIE_SECURE: "false"
+      NEXUS_ADMIN_PASSWORD: "${NEXUS_ADMIN_PASSWORD:?set NEXUS_ADMIN_PASSWORD (at least 12 chars)}"
+    volumes:
+      - ./modules:/app/modules:ro
+      - nexus-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 1g
+    cpus: 2.0
+
+volumes:
+  nexus-data:

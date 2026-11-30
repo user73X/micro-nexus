@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}状态 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>状态</h1><p class="muted">模块私有状态，只读查看；跨模块数据应通过能力传递。</p></div>
+<section class="panel">
+<table>
+  <thead><tr><th>模块</th><th>namespace</th><th>key</th><th>版本</th><th>字节</th><th>更新时间</th><th>过期</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.module_id }}</td><td>{{ r.namespace }}</td><td><code>{{ r.key }}</code></td><td>{{ r.version }}</td>
+      <td>{{ r.value_bytes }}</td><td class="muted">{{ r.updated_at_ms }}</td><td class="muted">{{ r.expires_at_ms or "—" }}</td></tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">暂无模块状态。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

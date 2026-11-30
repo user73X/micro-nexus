@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑规则' if rule else '新建规则' }} · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ '编辑规则' if rule else '新建规则' }}</h1>
+  <div class="actions"><a class="button" href="/ui/rules">返回</a></div>
+</div>
+{% if error %}<div class="alert error"><code>{{ error.code }}</code>: {{ error.message }}</div>{% endif %}
+{% if warnings %}<div class="alert warning">{{ warnings|length }} 条能力依赖告警（仍可保存）。</div>{% endif %}
+<section class="panel">
+  <form method="post" action="{{ '/ui/rules/' + rule.id if rule else '/ui/rules/new' }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <textarea name="yaml" rows="28" spellcheck="false" class="yaml-editor">{{ yaml }}</textarea>
+    <div class="actions">
+      <button type="submit" class="primary">保存</button>
+      <span class="muted">保存会生成新版本；禁用的规则保留历史。</span>
+    </div>
+  </form>
+</section>
+<section class="panel">
+  <h2>最小示例</h2>
+<pre class="code">id: demo-rule
+name: Demo rule
+trigger:
+  type: manual
+actions:
+  - type: call
+    capability: demo.echo
+    with: {value: hello}
+    as: echo</pre>
+</section>
+{% endblock %}

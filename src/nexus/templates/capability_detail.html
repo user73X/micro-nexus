@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ capability.name }} · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ capability.name }}</h1>
+  <div class="actions"><a class="button" href="/ui/capabilities">返回</a></div>
+</div>
+<p class="muted">{{ capability.description }}</p>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>状态</h2>
+    <dl class="kv">
+      <dt>状态</dt><dd><span class="badge {{ capability.status }}">{{ capability.status }}</span></dd>
+      <dt>提供者</dt><dd>{{ capability.provider_module or "无提供者" }}</dd>
+      <dt>副作用</dt><dd>{{ capability.side_effects }}</dd>
+      <dt>幂等</dt><dd>{{ "是" if capability.idempotent else "否" }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>试调用</h2>
+    <form method="post" action="/ui/capabilities/{{ capability.name }}/invoke" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <textarea name="input" rows="8" spellcheck="false">{{ test_input or '{}' }}</textarea>
+      <button type="submit" class="primary">调用能力</button>
+    </form>
+    {% if error %}<div class="alert error"><code>{{ error.code }}</code>: {{ error.message }}</div>{% endif %}
+    {% if result %}<h3>结果</h3><pre class="code">{{ result }}</pre>{% endif %}
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="panel"><h2>输入 schema</h2><pre class="code">{{ input_schema }}</pre></section>
+  <section class="panel"><h2>输出 schema</h2><pre class="code">{{ output_schema }}</pre></section>
+</div>
+{% endblock %}

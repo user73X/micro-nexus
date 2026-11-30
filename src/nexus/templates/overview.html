@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}总览 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>总览</h1>
+  <p class="muted">模块、能力、调度与事件的实时概览。</p>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="metric">{{ modules|length }}</div><div>模块</div><div class="muted">{{ enabled_modules }} 已启用</div></div>
+  <div class="card"><div class="metric">{{ capabilities|length }}</div><div>能力</div><div class="muted">{{ warnings|length }} 个无提供者/降级</div></div>
+  <div class="card"><div class="metric">{{ jobs|length }}</div><div>最近任务</div><div class="muted">最多显示 12 条</div></div>
+  <div class="card"><div class="metric">{{ events|length }}</div><div>最近事件</div><div class="muted">最多显示 12 条</div></div>
+</div>
+
+{% if warnings %}
+<section class="panel">
+  <h2>需要关注</h2>
+  <table>
+    <thead><tr><th>能力</th><th>状态</th><th>提供者</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for cap in warnings %}
+      <tr>
+        <td><a href="/ui/capabilities/{{ cap.name }}">{{ cap.name }}</a></td>
+        <td><span class="badge {{ cap.status }}">{{ cap.status }}</span></td>
+        <td>{{ cap.provider_module or "—" }}</td>
+        <td class="muted">{{ cap.description }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<div class="grid-2">
+  <section class="panel">
+    <h2>模块</h2>
+    <table>
+      <thead><tr><th>ID</th><th>状态</th><th>生命周期</th></tr></thead>
+      <tbody>
+      {% for m in modules[:10] %}
+        <tr><td><a href="/ui/modules/{{ m.id }}">{{ m.id }}</a></td>
+          <td><span class="badge {{ m.status }}">{{ m.status }}</span></td>
+          <td>{{ m.lifecycle }}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">尚未发现模块。把模块目录放入 modules/ 后点击“扫描”。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>最近任务</h2>
+    <table>
+      <thead><tr><th>任务</th><th>状态</th><th>创建时间</th></tr></thead>
+      <tbody>
+      {% for j in jobs[:8] %}
+        <tr><td><a href="/ui/jobs/{{ j.id }}">{{ j.id[:18] }}…</a></td>
+          <td><span class="badge {{ j.status }}">{{ j.status }}</span></td>
+          <td class="muted">{{ j.created_at_ms }}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">暂无任务。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>最近事件</h2>
+  <table>
+    <thead><tr><th>类型</th><th>来源</th><th>时间</th><th>摘要</th></tr></thead>
+    <tbody>
+    {% for e in events[:8] %}
+      <tr><td><code>{{ e.type }}</code></td><td>{{ e.source }}</td><td class="muted">{{ e.received_at_ms }}</td>
+        <td class="muted">{{ e.payload_summary[:120] }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">暂无事件。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

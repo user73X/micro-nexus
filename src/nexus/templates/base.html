@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}micro-nexus{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/ui">micro<span>nexus</span></a>
+  <nav>
+    <a class="{{ 'active' if active == 'overview' else '' }}" href="/ui">总览</a>
+    <a class="{{ 'active' if active == 'modules' else '' }}" href="/ui/modules">模块</a>
+    <a class="{{ 'active' if active == 'capabilities' else '' }}" href="/ui/capabilities">能力</a>
+    <a class="{{ 'active' if active == 'rules' else '' }}" href="/ui/rules">规则</a>
+    <a class="{{ 'active' if active == 'jobs' else '' }}" href="/ui/jobs">任务</a>
+    <a class="{{ 'active' if active == 'events' else '' }}" href="/ui/events">事件</a>
+    <a class="{{ 'active' if active == 'state' else '' }}" href="/ui/state">状态</a>
+    <a class="{{ 'active' if active == 'logs' else '' }}" href="/ui/logs">日志</a>
+    <a class="{{ 'active' if active == 'tokens' else '' }}" href="/ui/tokens">令牌</a>
+    <a class="{{ 'active' if active == 'settings' else '' }}" href="/ui/settings">设置</a>
+  </nav>
+  <div class="user">
+    <span>{{ session_user }}</span>
+    <form method="post" action="/ui/logout">
+      <button class="ghost" type="submit">退出</button>
+    </form>
+  </div>
+</header>
+<main>
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">micro-nexus · capability-centric scheduling hub</footer>
+</body>
+</html>

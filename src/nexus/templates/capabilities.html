@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}能力 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>能力</h1>
+  <p class="muted">能力名是全局唯一契约；状态为 no_provider 时调用会得到明确错误。</p>
+</div>
+<section class="panel">
+<table>
+  <thead><tr><th>能力</th><th>状态</th><th>提供者</th><th>副作用</th><th>幂等</th><th>说明</th></tr></thead>
+  <tbody>
+  {% for c in capabilities %}
+    <tr>
+      <td><a href="/ui/capabilities/{{ c.name }}">{{ c.name }}</a></td>
+      <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
+      <td>{{ c.provider_module or "—" }}</td>
+      <td>{{ c.side_effects }}</td>
+      <td>{{ "是" if c.idempotent else "否" }}</td>
+      <td class="muted">{{ c.description }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">尚未注册能力。启用一个模块。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

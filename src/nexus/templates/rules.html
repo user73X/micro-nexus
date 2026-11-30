@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}规则 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>规则</h1>
+  <div class="actions"><a class="button primary" href="/ui/rules/new">新建规则</a></div>
+</div>
+<p class="muted">调度时钟和规则求值在内核；规则是数据。YAML 保存前会校验结构与表达式。</p>
+
+<section class="panel">
+<table>
+  <thead><tr><th>ID</th><th>名称</th><th>触发器</th><th>状态</th><th>版本</th><th>操作</th></tr></thead>
+  <tbody>
+  {% for r in rules %}
+    <tr>
+      <td><a href="/ui/rules/{{ r.id }}">{{ r.id }}</a></td>
+      <td>{{ r.name }}</td>
+      <td>{{ r.trigger_type }}</td>
+      <td><span class="badge {{ 'enabled' if r.enabled else 'disabled' }}">{{ '启用' if r.enabled else '禁用' }}</span></td>
+      <td>{{ r.version }}</td>
+      <td class="row-actions">
+        <form method="post" action="/ui/rules/{{ r.id }}/{{ 'disable' if r.enabled else 'enable' }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit" class="ghost">{{ '禁用' if r.enabled else '启用' }}</button>
+        </form>
+        <form method="post" action="/ui/rules/{{ r.id }}/run">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit" class="primary">运行</button>
+        </form>
+        <form method="post" action="/ui/rules/{{ r.id }}/delete" onsubmit="return confirm('删除该规则？')">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit" class="danger">删除</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">还没有规则。新建一个，或者先启用 demo-echo 模块。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+manifest_version: 1
+id: demo-client
+name: Demo Client
+version: 1.0.0
+description: Demo module that calls another module's capability through the hub.
+protocol: 1
+
+runtime:
+  type: exec
+  command: ["python", "-m", "demo_client"]
+  cwd: .
+  lifecycle: on_demand
+  idle_timeout_ms: 5000
+  startup_timeout_ms: 10000
+  call_timeout_ms: 30000
+
+provides:
+  - name: demo.client.call
+    input_schema: ./schemas/object.json
+    output_schema: ./schemas/object.json
+    timeout_ms: 10000
+    idempotent: true
+    side_effects: read
+    description: Call demo.echo through the hub.

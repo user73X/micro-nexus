@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}任务 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>任务</h1><p class="muted">任务与步骤持久化；失败可重试，运行中可取消。</p></div>
+<section class="panel">
+<table>
+  <thead><tr><th>任务</th><th>类型</th><th>规则/能力</th><th>状态</th><th>创建时间</th><th>耗时</th></tr></thead>
+  <tbody>
+  {% for j in jobs %}
+    <tr>
+      <td><a href="/ui/jobs/{{ j.id }}">{{ j.id[:22] }}…</a></td>
+      <td>{{ j.kind }}</td>
+      <td>{{ j.rule_id or j.capability_name or "—" }}</td>
+      <td><span class="badge {{ j.status }}">{{ j.status }}</span></td>
+      <td class="muted">{{ j.created_at_ms }}</td>
+      <td class="muted">{{ (j.finished_at_ms - j.started_at_ms) if j.finished_at_ms and j.started_at_ms else "—" }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">暂无任务。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

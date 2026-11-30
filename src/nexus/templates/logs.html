@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}日志 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>日志</h1><p class="muted">最近 300 条结构化日志。模块 stderr 也在这里。</p></div>
+<section class="panel">
+<table>
+  <thead><tr><th>时间</th><th>级别</th><th>logger</th><th>模块/任务</th><th>消息</th></tr></thead>
+  <tbody>
+  {% for row in logs %}
+    <tr><td class="muted">{{ row.ts_ms }}</td><td><span class="badge {{ row.level|lower }}">{{ row.level }}</span></td>
+      <td><code>{{ row.logger }}</code></td><td class="muted">{{ row.module_id or row.job_id or "—" }}</td>
+      <td><code>{{ row.msg }}</code></td></tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">暂无日志。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

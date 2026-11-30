@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}设置 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>设置</h1><p class="muted">配置在启动时读取；UI 仅展示关键项。修改时区会立即影响新保存的规则。</p></div>
+<div class="detail-grid">
+  <section class="panel">
+    <h2>运行</h2>
+    <dl class="kv">
+      <dt>时区</dt><dd>{{ settings.timezone }}</dd>
+      <dt>数据目录</dt><dd><code>{{ settings.data_dir }}</code></dd>
+      <dt>模块目录</dt><dd><code>{{ settings.modules_dir }}</code></dd>
+      <dt>监听</dt><dd>{{ settings.host }}:{{ settings.port }}</dd>
+      <dt>指标</dt><dd>{{ "启用" if settings.metrics_enabled else "关闭" }}</dd>
+    </dl>
+    <form method="post" action="/ui/settings" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>时区 <input name="timezone" value="{{ settings.timezone }}"></label>
+      <button type="submit" class="primary">保存</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>限制与保留</h2>
+    <dl class="kv">
+      <dt>全局子进程</dt><dd>{{ settings.limits.max_child_processes }}</dd>
+      <dt>启动超时</dt><dd>{{ settings.limits.startup_timeout_ms }} ms</dd>
+      <dt>调用超时</dt><dd>{{ settings.limits.call_timeout_ms }} ms</dd>
+      <dt>空闲退出</dt><dd>{{ settings.limits.idle_timeout_ms }} ms</dd>
+      <dt>事件保留</dt><dd>{{ settings.retention.events_days }} 天</dd>
+      <dt>任务保留</dt><dd>{{ settings.retention.jobs_days }} 天</dd>
+      <dt>调用审计</dt><dd>{{ settings.retention.capability_calls_days }} 天</dd>
+      <dt>日志保留</dt><dd>{{ settings.retention.logs_days }} 天</dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}

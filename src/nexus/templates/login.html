@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · micro-nexus</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="brand large">micro<span>nexus</span></div>
+    <p class="muted">能力契约驱动的调度中枢</p>
+    {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+    <form method="post" action="/ui/login" class="stack">
+      <label>管理员密码
+        <input type="password" name="password" autofocus required>
+      </label>
+      <button type="submit" class="primary">登录</button>
+    </form>
+    <p class="hint">首次启动需要 <code>NEXUS_ADMIN_PASSWORD</code>。</p>
+  </main>
+</body>
+</html>

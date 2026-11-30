@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ module.id }} · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ module.name }}</h1>
+  <div class="actions">
+    <a class="button" href="/ui/modules">返回</a>
+    <form method="post" action="/ui/modules/{{ module.id }}/actions/{{ 'disable' if module.enabled else 'enable' }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="{{ 'danger' if module.enabled else 'primary' }}" type="submit">{{ '禁用' if module.enabled else '启用' }}</button>
+    </form>
+    {% if module.enabled %}<form method="post" action="/ui/modules/{{ module.id }}/actions/restart">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="ghost" type="submit">重启</button>
+    </form>{% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>状态</h2>
+    <dl class="kv">
+      <dt>ID</dt><dd><code>{{ module.id }}</code></dd>
+      <dt>版本</dt><dd>{{ module.version }}</dd>
+      <dt>生命周期</dt><dd>{{ module.lifecycle }}</dd>
+      <dt>状态</dt><dd><span class="badge {{ module.status }}">{{ module.status }}</span></dd>
+      <dt>启用</dt><dd>{{ "是" if module.enabled else "否" }}</dd>
+      <dt>重启次数</dt><dd>{{ module.restart_count }}</dd>
+      {% if module.last_error %}<dt>最近错误</dt><dd class="error-text">{{ module.last_error }}</dd>{% endif %}
+      {% if module.runtime %}<dt>进程</dt><dd>{{ module.runtime.pid or "未运行" }}</dd>{% endif %}
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>能力</h2>
+    <table>
+      <thead><tr><th>能力</th><th>状态</th><th>副作用</th></tr></thead>
+      <tbody>
+      {% for c in capabilities %}
+        <tr><td><a href="/ui/capabilities/{{ c.name }}">{{ c.name }}</a></td>
+          <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
+          <td>{{ c.side_effects }}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">该模块没有声明能力（只能作为事件源）。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>配置</h2>
+  <form method="post" action="/ui/modules/{{ module.id }}/config" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <textarea name="config" rows="10" spellcheck="false">{{ config }}</textarea>
+    <button type="submit" class="primary">保存配置</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Manifest</h2>
+  <pre class="code">{{ manifest }}</pre>
+</section>
+
+<section class="panel">
+  <h2>最近日志</h2>
+  <table>
+    <thead><tr><th>时间</th><th>级别</th><th>消息</th></tr></thead>
+    <tbody>
+    {% for row in logs %}
+      <tr><td class="muted">{{ row.ts_ms }}</td><td><span class="badge {{ row.level|lower }}">{{ row.level }}</span></td><td><code>{{ row.msg }}</code></td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">暂无日志。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

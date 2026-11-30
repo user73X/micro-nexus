@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}事件 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>事件</h1><p class="muted">事件是通知，不是强契约；规则 event 触发器按 source/type 精确匹配。</p></div>
+<section class="panel">
+<table>
+  <thead><tr><th>Seq</th><th>类型</th><th>来源</th><th>时间</th><th>摘要</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+    <tr><td>{{ e.seq }}</td><td><code>{{ e.type }}</code></td><td>{{ e.source }}</td>
+      <td class="muted">{{ e.received_at_ms }}</td><td class="muted">{{ e.payload_summary[:180] }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">暂无事件。外部系统可以向 <code>/api/v1/ingress/&lt;source&gt;</code> POST 事件。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}

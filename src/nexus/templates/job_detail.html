@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ job.id }} · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>任务 <code>{{ job.id }}</code></h1>
+  <div class="actions">
+    <a class="button" href="/ui/jobs">返回</a>
+    {% if job.status in ['queued', 'running'] %}<form method="post" action="/ui/jobs/{{ job.id }}/cancel">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="danger">取消</button></form>{% endif %}
+    {% if job.status in ['failed', 'cancelled', 'succeeded'] %}<form method="post" action="/ui/jobs/{{ job.id }}/retry">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="primary">重试</button></form>{% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>信息</h2>
+    <dl class="kv">
+      <dt>类型</dt><dd>{{ job.kind }}</dd>
+      <dt>状态</dt><dd><span class="badge {{ job.status }}">{{ job.status }}</span></dd>
+      <dt>规则</dt><dd>{{ job.rule_id or "—" }} {% if job.rule_version %}(v{{ job.rule_version }}){% endif %}</dd>
+      <dt>能力</dt><dd>{{ job.capability_name or "—" }}</dd>
+      <dt>trace</dt><dd><code>{{ job.trace_id }}</code></dd>
+      {% if job.error_code %}<dt>错误</dt><dd class="error-text">{{ job.error_code }}: {{ job.error_message }}</dd>{% endif %}
+      <dt>创建</dt><dd class="muted">{{ job.created_at_ms }}</dd>
+      <dt>开始</dt><dd class="muted">{{ job.started_at_ms or "—" }}</dd>
+      <dt>结束</dt><dd class="muted">{{ job.finished_at_ms or "—" }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>触发</h2>
+    <pre class="code">{{ job.trigger_json }}</pre>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>步骤</h2>
+  <table>
+    <thead><tr><th>#</th><th>Step</th><th>动作</th><th>能力</th><th>状态</th><th>耗时</th><th>错误</th></tr></thead>
+    <tbody>
+    {% for s in job.steps %}
+      <tr><td>{{ s.step_index }}</td><td>{{ s.step_id }}</td><td>{{ s.action_type }}</td><td>{{ s.capability_name or "—" }}</td>
+        <td><span class="badge {{ s.status }}">{{ s.status }}</span></td><td class="muted">{{ s.duration_ms or "—" }}</td>
+        <td class="error-text">{{ s.error_code or "" }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">还没有步骤。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>日志</h2>
+  <table>
+    <thead><tr><th>时间</th><th>级别</th><th>消息</th></tr></thead>
+    <tbody>
+    {% for row in logs %}
+      <tr><td class="muted">{{ row.ts_ms }}</td><td><span class="badge {{ row.level|lower }}">{{ row.level }}</span></td><td><code>{{ row.msg }}</code></td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">暂无日志。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

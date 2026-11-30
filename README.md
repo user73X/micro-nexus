@@ -4,7 +4,60 @@
 
 micro-nexus 不绑定任何具体平台。Todo、日历、笔记、AI、墨水屏、Home Assistant 等都以**模块**形式接入；中枢负责模块生命周期、能力注册与路由、调度、状态/事件、API 与管理界面。模块之间不直接依赖，只依赖中枢注册的稳定能力契约。
 
-> **当前状态**：设计基线 v1.0（2026-11-30）。本仓库目前只有设计文档，不含实现代码。
+> **当前状态**：设计基线 v1.0（2026-11-30）与可运行的 v1 实现。设计文档见 `docs/`；实现入口见下方“快速开始”。
+
+## 快速开始
+
+### 本机（Windows / Python 3.12）
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+
+$env:NEXUS_ADMIN_PASSWORD = "change-me-please-123"   # 首次启动用，至少 12 字符
+$env:NEXUS_DATA_DIR = (Join-Path (Get-Location) "data")
+$env:NEXUS_MODULES_DIR = (Join-Path (Get-Location) "modules")
+.\.venv\Scripts\python.exe -m nexus serve --host 127.0.0.1 --port 8080
+```
+
+打开 <http://127.0.0.1:8080/ui>，用上述密码登录。首次启动后密码哈希写入 SQLite，
+`NEXUS_ADMIN_PASSWORD` 不再需要；可在“设置”页改密或直接删除环境变量。
+
+流程：登录 → “模块”页扫描 `modules/` → 启用 `demo-echo` / `demo-client` → “能力”页试调用
+→ “规则”页新建规则并运行 → “任务”页查看步骤与日志。
+
+### Docker
+
+```bash
+export NEXUS_ADMIN_PASSWORD='change-me-please-123'
+docker compose up --build
+```
+
+访问 <http://127.0.0.1:8080/ui>。`modules/` 以只读卷挂载；`/data` 保存 SQLite、密钥与备份。
+如果 Docker daemon 未启动，`docker compose` 会直接报连接失败，这不是应用错误。
+
+### 测试
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check src tests
+```
+
+### 目录
+
+```text
+src/nexus/             内核、运行时、能力、调度、API、UI、SDK
+modules/               demo-echo / demo-client 示例模块
+tests/                 pytest 单元、集成、API 测试
+docs/                  17 篇设计文档
+Dockerfile             Python 3.12 + tini 单容器镜像
+docker-compose.yml     单服务 + modules/data 卷
+config.example.yaml    完整配置示例
+scripts/dev.ps1        本机开发启动脚本
+```
+
+v1 管理台为 Jinja2 服务端渲染；HTMX 交互属于渐进增强，未引入 Node 构建链。实现范围与限制见
+[`15-roadmap.md`](docs/15-roadmap.md) 和 [`16-decisions.md`](docs/16-decisions.md)。
 
 ## 核心原则
 

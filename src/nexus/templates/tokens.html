@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}令牌 · micro-nexus{% endblock %}
+{% block content %}
+<div class="page-head"><h1>令牌</h1><p class="muted">外部客户端使用受限 bearer token；模块使用 stdio，不需要 token。</p></div>
+{% if new_token %}
+<div class="alert success">
+  新令牌（只显示一次，请立即复制）：<code>{{ new_token }}</code>
+</div>
+{% endif %}
+<section class="panel">
+  <h2>创建令牌</h2>
+  <form method="post" action="/ui/tokens" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>名称 <input name="name" placeholder="eink-gateway" required></label>
+    <label>scope <input name="scopes" placeholder="capability:call:*,event:ingress:*"></label>
+    <button type="submit" class="primary">创建</button>
+  </form>
+</section>
+<section class="panel">
+<table>
+  <thead><tr><th>ID</th><th>名称</th><th>前缀</th><th>创建时间</th><th>最后使用</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>
+  {% for t in tokens %}
+    <tr><td><code>{{ t.id }}</code></td><td>{{ t.name }}</td><td><code>{{ t.token_prefix }}…</code></td>
+      <td class="muted">{{ t.created_at_ms }}</td><td class="muted">{{ t.last_used_at_ms or "—" }}</td>
+      <td>{% if t.revoked_at_ms %}<span class="badge disabled">已撤销</span>{% else %}<span class="badge active">有效</span>{% endif %}</td>
+      <td>{% if not t.revoked_at_ms %}<form method="post" action="/ui/tokens/{{ t.id }}/revoke">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="danger" type="submit">撤销</button></form>{% endif %}</td></tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">暂无令牌。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endblock %}
