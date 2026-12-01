@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from nexus.kernel import Kernel
+from tests.conftest import enable_and_publish
 
 
 async def _wait_for_job(kernel: Kernel, rule_id: str, timeout: float = 5.0):
@@ -23,7 +24,7 @@ async def _wait_for_job(kernel: Kernel, rule_id: str, timeout: float = 5.0):
 @pytest.mark.asyncio
 async def test_event_rule(kernel: Kernel) -> None:
     await kernel.manager.scan()
-    await kernel.manager.enable("demo-echo")
+    await enable_and_publish(kernel, "demo-echo", ["demo.echo"])
     yaml = """id: event-demo
 name: Event demo
 trigger:
@@ -50,7 +51,7 @@ actions:
 @pytest.mark.asyncio
 async def test_interval_rule(kernel: Kernel) -> None:
     await kernel.manager.scan()
-    await kernel.manager.enable("demo-echo")
+    await enable_and_publish(kernel, "demo-echo", ["demo.echo"])
     yaml = """id: interval-demo
 name: Interval demo
 trigger:
@@ -139,7 +140,7 @@ if __name__ == "__main__":
         "INSERT INTO module_secrets(module_id, name, ciphertext, updated_at_ms) VALUES(?, ?, ?, ?)",
         ("secret-demo", "TOKEN", kernel.secret_box.encrypt("s3cr3t"), 0),
     )
-    await kernel.manager.enable("secret-demo")
+    await enable_and_publish(kernel, "secret-demo", ["demo.secret"])
     from nexus.registry import Caller
 
     result = await kernel.registry.invoke("demo.secret", {}, caller=Caller("admin", "test"), timeout_ms=5000)

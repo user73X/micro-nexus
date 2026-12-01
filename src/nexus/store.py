@@ -188,10 +188,90 @@ class CapabilityStore:
         await self.db.execute("DELETE FROM capabilities WHERE name=?", (name,))
 
 
-class RuleStore:
+class RequirementStore:
+    """Module -> required capability edges (manifest `requires`)."""
+
     def __init__(self, db: Database) -> None:
         self.db = db
 
+    async def set_for_module(self, module_id: str, capability_names: list[str]) -> None:
+        async with self.db.transaction():
+            await self.db.execute("DELETE FROM module_requirements WHERE module_id=?", (module_id,))
+            for name in sorted(set(capability_names)):
+                await self.db.execute(
+                    "INSERT INTO module_requirements(module_id, capability_name) VALUES(?, ?)",
+                    (module_id, name),
+                )
+
+    async def list_for_module(self, module_id: str) -> list[str]:
+        rows = await self.db.fetchall(
+            "SELECT capability_name FROM module_requirements WHERE module_id=? ORDER BY capability_name",
+            (module_id,),
+        )
+        return [row["capability_name"] for row in rows]
+
+    async def list_required_by(self, capability_name: str) -> list[dict[str, Any]]:
+        rows = await self.db.fetchall(
+            """
+            SELECT r.module_id, m.name, m.enabled, m.status
+            FROM module_requirements r
+            JOIN modules m ON m.id = r.module_id
+            WHERE r.capability_name=?
+            ORDER BY r.module_id
+            """,
+            (capability_name,),
+        )
+        return [dict(row) for row in rows]
+
+    async def delete_for_module(self, module_id: str) -> None:
+        await self.db.execute("DELETE FROM module_requirements WHERE module_id=?", (module_id,))
+
+
+class SelectionStore:
+    """Publication preferences, kept separately from active provider bindings."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    async def set(self, module_id: str, capability_name: str) -> None:
+        await self.db.execute(
+            """
+            INSERT INTO module_capability_selections(module_id, capability_name, selected_at_ms)
+            VALUES(?, ?, ?)
+            ON CONFLICT(module_id, capability_name) DO UPDATE SET selected_at_ms=excluded.selected_at_ms
+            """,
+            (module_id, capability_name, now_ms()),
+        )
+
+    async def remove(self, module_id: str, capability_name: str) -> None:
+        await self.db.execute(
+            "DELETE FROM module_capability_selections WHERE module_id=? AND capability_name=?",
+            (module_id, capability_name),
+        )
+
+    async def list_for_module(self, module_id: str) -> list[str]:
+        rows = await self.db.fetchall(
+            "SELECT capability_name FROM module_capability_selections WHERE module_id=? ORDER BY capability_name",
+            (module_id,),
+        )
+        return [row["capability_name"] for row in rows]
+
+    async def exists(self, module_id: str, capability_name: str) -> bool:
+        row = await self.db.fetchone(
+            "SELECT 1 FROM module_capability_selections WHERE module_id=? AND capability_name=?",
+            (module_id, capability_name),
+        )
+        return row is not None
+
+    async def delete_for_capability(self, capability_name: str) -> None:
+        await self.db.execute(
+            "DELETE FROM module_capability_selections WHERE capability_name=?", (capability_name,)
+        )
+
+
+class RuleStore:
+    def __init__(self, db: Database) -> None:
+        self.db = db
     async def get_current(self, rule_id: str) -> dict[str, Any] | None:
         return rowdict(
             await self.db.fetchone("SELECT * FROM rules WHERE id=? AND is_current=1 AND deleted_at_ms IS NULL", (rule_id,))

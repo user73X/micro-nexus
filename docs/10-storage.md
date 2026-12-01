@@ -71,6 +71,8 @@
 ```text
 modules 1──* module_configs
 modules 1──* module_secrets
+modules 1──* module_requirements（V2：硬依赖边）
+modules 1──* module_capability_selections（V2：发布偏好）
 modules 1──* capability_providers *──1 capabilities
 modules 1──* jobs?（逻辑：rule job 属于 rules）
 rules 1──* jobs 1──* job_steps
@@ -82,6 +84,8 @@ logs（独立）
 audit_log（安全/管理审计）
 tokens / settings（鉴权与配置）
 ```
+
+- V2 迁移 `0002_v2_capability_lifecycle.sql` 新增 `module_requirements` 与 `module_capability_selections`；后者由 V1 的 `capability_providers` 回填，已有 provider 绑定不因升级撤回。详见 [18-V2 能力生命周期](18-v2-capability-lifecycle.md)。
 
 - 所有 `*_at` 时间字段为 **UTC Unix epoch milliseconds（INTEGER）**；API 输出时转 RFC3339。
 - 所有 JSON 字段为 TEXT，存储紧凑 JSON；应用层用 `json.dumps(..., ensure_ascii=False, separators=(",",":"))`。

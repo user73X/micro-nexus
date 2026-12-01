@@ -180,10 +180,6 @@ async def module_detail(request: Request, module_id: str) -> HTMLResponse:
     kernel = _kernel(request)
     assert kernel.manager is not None
     module = await kernel.manager.get_module(module_id)
-    assert kernel.registry is not None
-    capabilities = [
-        cap for cap in await kernel.registry.list_capabilities(include_provider=True) if cap.get("provider_module") == module_id
-    ]
     logs = await kernel.db.fetchall("SELECT * FROM logs WHERE module_id=? ORDER BY id DESC LIMIT 80", (module_id,))
     manifest = {}
     try:
@@ -198,7 +194,9 @@ async def module_detail(request: Request, module_id: str) -> HTMLResponse:
             "active": "modules",
             "module": module,
             "manifest": json.dumps(manifest, ensure_ascii=False, indent=2),
-            "capabilities": capabilities,
+            "capabilities": module.get("declared_capabilities", []),
+            "requirements": module.get("requirements", []),
+            "missing_requirements": module.get("missing_requirements", []),
             "logs": [dict(row) for row in reversed(logs)],
             "config": json.dumps(config, ensure_ascii=False, indent=2),
         },
@@ -222,6 +220,30 @@ async def module_action(request: Request, module_id: str, action: str) -> Redire
         await kernel.manager.restart(module_id)
     else:
         raise NotFound(f"unknown action: {action}")
+    return RedirectResponse(url=f"/ui/modules/{module_id}", status_code=303)
+
+
+@router.post("/modules/{module_id}/capabilities/{capability_name}/publish")
+async def module_capability_publish(request: Request, module_id: str, capability_name: str) -> RedirectResponse:
+    session = await _require_session(request)
+    if isinstance(session, RedirectResponse):
+        return session
+    await _form(request, session)
+    kernel = _kernel(request)
+    assert kernel.manager is not None
+    await kernel.manager.publish(module_id, capability_name)
+    return RedirectResponse(url=f"/ui/modules/{module_id}", status_code=303)
+
+
+@router.post("/modules/{module_id}/capabilities/{capability_name}/unpublish")
+async def module_capability_unpublish(request: Request, module_id: str, capability_name: str) -> RedirectResponse:
+    session = await _require_session(request)
+    if isinstance(session, RedirectResponse):
+        return session
+    await _form(request, session)
+    kernel = _kernel(request)
+    assert kernel.manager is not None
+    await kernel.manager.unpublish(module_id, capability_name)
     return RedirectResponse(url=f"/ui/modules/{module_id}", status_code=303)
 
 
@@ -264,13 +286,16 @@ async def capability_detail(request: Request, name: str) -> HTMLResponse:
         return session
     kernel = _kernel(request)
     assert kernel.registry is not None
+    assert kernel.capability_admin is not None
     capability = await kernel.registry.get_capability(name, include_provider=True)
+    dependents = await kernel.capability_admin.dependents(name)
     return _render(
         request,
         "capability_detail.html",
         {
             "active": "capabilities",
             "capability": capability,
+            "dependents": dependents,
             "input_schema": json.dumps(capability["input_schema"], ensure_ascii=False, indent=2),
             "output_schema": json.dumps(capability["output_schema"], ensure_ascii=False, indent=2),
             "result": None,
@@ -288,7 +313,9 @@ async def capability_invoke(request: Request, name: str) -> HTMLResponse:
     form = await _form(request, session)
     kernel = _kernel(request)
     assert kernel.registry is not None
+    assert kernel.capability_admin is not None
     capability = await kernel.registry.get_capability(name, include_provider=True)
+    dependents = await kernel.capability_admin.dependents(name)
     result: Any = None
     error: Any = None
     try:
@@ -307,6 +334,7 @@ async def capability_invoke(request: Request, name: str) -> HTMLResponse:
         {
             "active": "capabilities",
             "capability": capability,
+            "dependents": dependents,
             "input_schema": json.dumps(capability["input_schema"], ensure_ascii=False, indent=2),
             "output_schema": json.dumps(capability["output_schema"], ensure_ascii=False, indent=2),
             "result": json.dumps(result, ensure_ascii=False, indent=2) if result is not None else None,
@@ -315,6 +343,18 @@ async def capability_invoke(request: Request, name: str) -> HTMLResponse:
         },
         session=session,
     )
+
+
+@router.post("/capabilities/{name}/delete")
+async def capability_delete(request: Request, name: str) -> RedirectResponse:
+    session = await _require_session(request)
+    if isinstance(session, RedirectResponse):
+        return session
+    await _form(request, session)
+    kernel = _kernel(request)
+    assert kernel.capability_admin is not None
+    await kernel.capability_admin.delete(name, actor=str(session.get("sub", "admin")))
+    return RedirectResponse(url="/ui/capabilities", status_code=303)
 
 
 # -------------------------------------------------------------------- rules

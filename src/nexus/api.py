@@ -235,6 +235,25 @@ async def restart_module(module_id: str, request: Request, kernel: Kernel = Depe
     return await kernel.manager.restart(module_id)
 
 
+@router.post("/modules/{module_id}/capabilities/{capability_name}/publish")
+async def publish_module_capability(
+    module_id: str, capability_name: str, request: Request, kernel: Kernel = Depends(get_kernel)
+) -> dict[str, Any]:
+    await require_admin(request)
+    assert kernel.manager is not None
+    capability = await kernel.manager.publish(module_id, capability_name)
+    return {"ok": True, "capability": capability}
+
+
+@router.post("/modules/{module_id}/capabilities/{capability_name}/unpublish")
+async def unpublish_module_capability(
+    module_id: str, capability_name: str, request: Request, kernel: Kernel = Depends(get_kernel)
+) -> dict[str, Any]:
+    await require_admin(request)
+    assert kernel.manager is not None
+    return await kernel.manager.unpublish(module_id, capability_name)
+
+
 @router.get("/modules/{module_id}/config")
 async def get_module_config(module_id: str, request: Request, kernel: Kernel = Depends(get_kernel)) -> dict[str, Any]:
     await require_admin(request)
@@ -286,6 +305,20 @@ async def capability_status(name: str, request: Request, kernel: Kernel = Depend
     await get_auth(request)
     assert kernel.registry is not None
     return await kernel.registry.status(name)
+
+
+@router.get("/capabilities/{name}/dependents")
+async def capability_dependents(name: str, request: Request, kernel: Kernel = Depends(get_kernel)) -> dict[str, Any]:
+    await require_admin(request)
+    assert kernel.capability_admin is not None
+    return await kernel.capability_admin.dependents(name)
+
+
+@router.delete("/capabilities/{name}")
+async def delete_capability(name: str, request: Request, kernel: Kernel = Depends(get_kernel)) -> dict[str, Any]:
+    await require_admin(request)
+    assert kernel.capability_admin is not None
+    return await kernel.capability_admin.delete(name, actor=kernel.settings.admin_username)
 
 
 @router.post("/capabilities/{name}/invoke")
@@ -375,8 +408,8 @@ async def validate_rule(body: RuleBody, request: Request, kernel: Kernel = Depen
 async def enable_rule(rule_id: str, request: Request, kernel: Kernel = Depends(get_kernel)) -> dict[str, Any]:
     await require_admin(request)
     assert kernel.rules is not None
-    await kernel.rules.set_enabled(rule_id, True, actor=kernel.settings.admin_username)
-    return {"ok": True}
+    warnings = await kernel.rules.set_enabled(rule_id, True, actor=kernel.settings.admin_username)
+    return {"ok": True, "warnings": warnings}
 
 
 @router.post("/rules/{rule_id}/disable")

@@ -25,9 +25,10 @@ from .errors import (
     ProviderError,
     ProviderUnavailable,
     SchemaMismatch,
+    UndeclaredDependency,
 )
 from .manifest import LoadedManifest
-from .store import CapabilityStore, ModuleStore
+from .store import CapabilityStore, ModuleStore, RequirementStore
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class CapabilityRegistry:
         self.db = db
         self.modules = modules
         self.capabilities = capabilities
+        self.requirements: RequirementStore | None = None
         self.runtime: Any = None
         self._validators: dict[tuple[str, str], Draft202012Validator] = {}
 
@@ -77,44 +79,79 @@ class CapabilityRegistry:
         except JsonSchemaValidationError as exc:
             raise InvalidOutput(f"provider output does not match schema: {exc.message}", details={"path": list(exc.path)}) from exc
 
-    async def register_module(self, loaded: LoadedManifest) -> None:
-        module_id = loaded.manifest.id
-        async with self.db.transaction():
-            for cap in loaded.capabilities:
-                existing = await self.capabilities.get_definition(cap.decl.name)
-                if existing is None:
-                    await self.capabilities.insert_definition(
-                        {
-                            "name": cap.decl.name,
-                            "input_schema_json": json.dumps(cap.input_schema, ensure_ascii=False, sort_keys=True),
-                            "output_schema_json": json.dumps(cap.output_schema, ensure_ascii=False, sort_keys=True),
-                            "schema_hash": cap.schema_hash,
-                            "side_effects": cap.decl.side_effects,
-                            "idempotent": cap.decl.idempotent,
-                            "description": cap.decl.description,
-                            "defined_by_module_id": module_id,
-                        }
-                    )
-                elif existing["schema_hash"] != cap.schema_hash:
-                    raise SchemaMismatch(
-                        f"capability {cap.decl.name!r} already registered with a different schema; "
-                        "register a new capability name",
-                        details={"capability": cap.decl.name},
-                    )
-                provider = await self.capabilities.get_provider(cap.decl.name)
-                if provider is not None and provider["module_id"] != module_id:
-                    raise CapabilityConflict(
-                        f"capability {cap.decl.name!r} already has a provider: {provider['module_id']}",
-                        details={"capability": cap.decl.name, "provider": provider["module_id"]},
-                    )
-                await self.capabilities.bind(cap.decl.name, module_id, cap.decl.timeout_ms)
-
     async def unbind_module(self, module_id: str) -> list[str]:
         names = await self.capabilities.unbind_module(module_id)
         for name in names:
             self._validators.pop((name, "input"), None)
             self._validators.pop((name, "output"), None)
         return names
+
+    async def publish_capability(self, loaded: LoadedManifest, capability_name: str) -> dict[str, Any]:
+        """Publish one declared capability from an enabled module.
+
+        Creates the capability definition if needed, binds this module as the
+        sole provider, and returns the capability view. Publishing the same
+        capability from the same module is idempotent.
+        """
+        module_id = loaded.manifest.id
+        module = await self.modules.get(module_id)
+        if module is None:
+            raise CapabilityNotFound(f"module not found: {module_id}")
+        if not module["enabled"]:
+            raise ProviderUnavailable(f"module is not enabled: {module_id}")
+        cap = next((item for item in loaded.capabilities if item.decl.name == capability_name), None)
+        if cap is None:
+            raise CapabilityNotFound(
+                f"module {module_id} does not declare capability {capability_name}",
+                details={"module_id": module_id, "capability": capability_name},
+            )
+        async with self.db.transaction():
+            existing = await self.capabilities.get_definition(capability_name)
+            if existing is None:
+                await self.capabilities.insert_definition(
+                    {
+                        "name": cap.decl.name,
+                        "input_schema_json": json.dumps(cap.input_schema, ensure_ascii=False, sort_keys=True),
+                        "output_schema_json": json.dumps(cap.output_schema, ensure_ascii=False, sort_keys=True),
+                        "schema_hash": cap.schema_hash,
+                        "side_effects": cap.decl.side_effects,
+                        "idempotent": cap.decl.idempotent,
+                        "description": cap.decl.description,
+                        "defined_by_module_id": module_id,
+                    }
+                )
+            elif existing["schema_hash"] != cap.schema_hash:
+                raise SchemaMismatch(
+                    f"capability {capability_name!r} already registered with a different schema; "
+                    "register a new capability name",
+                    details={"capability": capability_name},
+                )
+            provider = await self.capabilities.get_provider(capability_name)
+            if provider is not None and provider["module_id"] != module_id:
+                raise CapabilityConflict(
+                    f"capability {capability_name!r} already has a provider: {provider['module_id']}",
+                    details={"capability": capability_name, "provider": provider["module_id"]},
+                )
+            await self.capabilities.bind(capability_name, module_id, cap.decl.timeout_ms)
+        return await self.get_capability(capability_name, include_provider=True)
+
+    async def unpublish_capability(self, module_id: str, capability_name: str) -> bool:
+        provider = await self.capabilities.get_provider(capability_name)
+        if provider is None:
+            return False
+        if provider["module_id"] != module_id:
+            raise CapabilityConflict(
+                f"capability {capability_name!r} is provided by {provider['module_id']}",
+                details={"capability": capability_name, "provider": provider["module_id"]},
+            )
+        async with self.db.transaction():
+            await self.db.execute(
+                "DELETE FROM capability_providers WHERE capability_name=?", (capability_name,)
+            )
+            await self.db.execute("UPDATE capabilities SET status='no_provider' WHERE name=?", (capability_name,))
+        self._validators.pop((capability_name, "input"), None)
+        self._validators.pop((capability_name, "output"), None)
+        return True
 
     def _parse_schema(self, text: str) -> dict[str, Any]:
         try:
@@ -201,6 +238,18 @@ class CapabilityRegistry:
             if definition is None:
                 raise CapabilityNotFound(f"capability not found: {capability}", details={"capability": capability})
             provider = await self.capabilities.get_provider(capability)
+            if provider is not None and caller.type == "module" and caller.id == provider["module_id"]:
+                raise CycleDetected(
+                    "a module cannot call a capability provided by itself while handling an invoke",
+                    details={"capability": capability, "module": provider["module_id"]},
+                )
+            if caller.type == "module" and self.requirements is not None:
+                required = set(await self.requirements.list_for_module(caller.id))
+                if capability not in required:
+                    raise UndeclaredDependency(
+                        f"module {caller.id} has not declared a hard requirement for {capability}",
+                        details={"module_id": caller.id, "capability": capability},
+                    )
             if provider is None:
                 raise NoProvider(f"capability has no provider: {capability}", details={"capability": capability})
             provider_module = provider["module_id"]
@@ -213,11 +262,6 @@ class CapabilityRegistry:
             ctx = context or CallContext(trace_id=trace_id)
             if ctx.depth >= 5:
                 raise DepthExceeded("maximum capability call depth (5) exceeded")
-            if caller.type == "module" and caller.id == provider_module:
-                raise CycleDetected(
-                    "a module cannot call a capability provided by itself while handling an invoke",
-                    details={"capability": capability, "module": provider_module},
-                )
             if (capability, provider_module) in ctx.chain:
                 raise CycleDetected("capability call cycle detected", details={"capability": capability})
 

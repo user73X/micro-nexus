@@ -7,6 +7,7 @@ import pytest
 
 from nexus.kernel import Kernel
 from nexus.registry import Caller
+from tests.conftest import enable_and_publish
 
 
 def _create_resident_module(modules: Path) -> None:
@@ -64,7 +65,7 @@ if __name__ == "__main__":
 async def test_resident_lifecycle(kernel: Kernel) -> None:
     _create_resident_module(kernel.settings.modules_dir)
     await kernel.manager.scan()
-    await kernel.manager.enable("resident-demo")
+    await enable_and_publish(kernel, "resident-demo", ["demo.resident.ping"])
     status = await kernel.runtime.module_status("resident-demo")
     assert status is not None
     assert status["status"] == "ready"

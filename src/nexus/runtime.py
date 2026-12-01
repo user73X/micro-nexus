@@ -119,9 +119,13 @@ class ModuleRuntime:
         self._closing = False
 
     def register(self, loaded: LoadedManifest) -> None:
-        self.loaded[loaded.manifest.id] = loaded
-        if loaded.manifest.id not in self.instances:
-            self.instances[loaded.manifest.id] = ModuleInstance(loaded=loaded)
+        module_id = loaded.manifest.id
+        self.loaded[module_id] = loaded
+        instance = self.instances.get(module_id)
+        if instance is None:
+            self.instances[module_id] = ModuleInstance(loaded=loaded)
+        else:
+            instance.loaded = loaded
 
     def unregister(self, module_id: str) -> None:
         self.loaded.pop(module_id, None)

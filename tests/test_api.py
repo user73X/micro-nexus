@@ -4,7 +4,7 @@ import time
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import login
+from tests.conftest import api_enable_and_publish, login
 
 
 def test_login_and_csrf(client: TestClient) -> None:
@@ -21,8 +21,7 @@ def test_login_and_csrf(client: TestClient) -> None:
 def test_module_enable_and_capability_invoke(client: TestClient) -> None:
     headers = login(client)
     client.post("/api/v1/modules/scan", headers=headers)
-    response = client.post("/api/v1/modules/demo-echo/enable", headers=headers)
-    assert response.status_code == 200, response.text
+    api_enable_and_publish(client, headers, "demo-echo", ["demo.echo"])
     response = client.post(
         "/api/v1/capabilities/demo.echo/invoke",
         json={"input": {"value": "hi"}},
@@ -38,7 +37,7 @@ def test_module_enable_and_capability_invoke(client: TestClient) -> None:
 def test_no_provider_and_timeout(client: TestClient) -> None:
     headers = login(client)
     client.post("/api/v1/modules/scan", headers=headers)
-    client.post("/api/v1/modules/demo-echo/enable", headers=headers)
+    api_enable_and_publish(client, headers, "demo-echo", ["demo.sleep", "demo.echo"])
     response = client.post(
         "/api/v1/capabilities/demo.sleep/invoke",
         json={"input": {"ms": 3000}, "timeout_ms": 1000},
@@ -61,7 +60,7 @@ def test_no_provider_and_timeout(client: TestClient) -> None:
 def test_tokens_and_ingress(client: TestClient) -> None:
     headers = login(client)
     client.post("/api/v1/modules/scan", headers=headers)
-    client.post("/api/v1/modules/demo-echo/enable", headers=headers)
+    api_enable_and_publish(client, headers, "demo-echo", ["demo.echo"])
     response = client.post(
         "/api/v1/tokens",
         json={
@@ -97,7 +96,7 @@ def test_tokens_and_ingress(client: TestClient) -> None:
 def test_rules_api_and_manual_run(client: TestClient) -> None:
     headers = login(client)
     client.post("/api/v1/modules/scan", headers=headers)
-    client.post("/api/v1/modules/demo-echo/enable", headers=headers)
+    api_enable_and_publish(client, headers, "demo-echo", ["demo.echo"])
     yaml = """id: api-demo
 name: API demo
 trigger:
@@ -130,12 +129,13 @@ actions:
 def test_ui_pages(client: TestClient) -> None:
     headers = login(client)
     client.post("/api/v1/modules/scan", headers=headers)
-    client.post("/api/v1/modules/demo-echo/enable", headers=headers)
+    api_enable_and_publish(client, headers, "demo-echo", ["demo.echo"])
     for path in (
         "/ui",
         "/ui/modules",
         "/ui/modules/demo-echo",
         "/ui/capabilities",
+        "/ui/capabilities/demo.echo",
         "/ui/rules",
         "/ui/jobs",
         "/ui/events",
@@ -153,4 +153,40 @@ def test_event_stream_route(client: TestClient) -> None:
     with client.stream("GET", "/api/v1/events/stream") as response:
         assert response.status_code == 200
         assert "text/event-stream" in response.headers.get("content-type", "")
+
+
+def test_v2_publish_dependency_and_delete_api(client: TestClient) -> None:
+    headers = login(client)
+    client.post("/api/v1/modules/scan", headers=headers)
+    response = client.post("/api/v1/modules/demo-echo/enable", headers=headers)
+    assert response.status_code == 200
+    response = client.get("/api/v1/capabilities")
+    assert "demo.echo" not in [item["name"] for item in response.json()]
+    response = client.post(
+        "/api/v1/modules/demo-echo/capabilities/demo.echo/publish", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    module = client.get("/api/v1/modules/demo-echo").json()
+    assert module["published_capabilities"] == ["demo.echo"]
+    response = client.post("/api/v1/modules/demo-client/enable", headers=headers)
+    assert response.status_code == 200, response.text
+    response = client.post(
+        "/api/v1/modules/demo-echo/capabilities/demo.echo/unpublish", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    dependents = client.get("/api/v1/capabilities/demo.echo/dependents", headers=headers).json()
+    assert dependents["can_delete"] is False
+    response = client.delete("/api/v1/capabilities/demo.echo", headers=headers)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "capability_in_use"
+    client.post("/api/v1/modules/demo-client/disable", headers=headers)
+    response = client.delete("/api/v1/capabilities/demo.echo", headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] is True
+    assert client.get("/api/v1/capabilities/demo.echo", headers=headers).status_code == 404
+    response = client.post(
+        "/api/v1/modules/demo-echo/capabilities/demo.echo/publish", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    assert client.get("/api/v1/capabilities/demo.echo", headers=headers).status_code == 200
 

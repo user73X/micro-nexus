@@ -22,3 +22,6 @@ provides:
     idempotent: true
     side_effects: read
     description: Call demo.echo through the hub.
+
+requires:
+  - demo.echo

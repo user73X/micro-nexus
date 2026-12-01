@@ -29,6 +29,50 @@
   </section>
 </div>
 
+<section class="panel">
+  <h2>依赖与删除</h2>
+  {% if dependents.provider_module %}
+    <div class="alert warning">仍有提供者（{{ dependents.provider_module }}），不能删除。先禁用模块或撤回能力。</div>
+  {% elif not dependents.can_delete %}
+    <div class="alert warning">仍被以下消费者使用，不能删除：</div>
+  {% else %}
+    <p class="muted">无提供者、无启用的模块硬依赖、无启用的规则引用，可以删除定义。</p>
+    <form method="post" action="/ui/capabilities/{{ capability.name }}/delete" onsubmit="return confirm('删除能力定义？此操作不可撤销。')">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button type="submit" class="danger">删除能力定义</button>
+    </form>
+  {% endif %}
+
+  <h3>模块硬依赖</h3>
+  <table>
+    <thead><tr><th>模块</th><th>启用</th><th>状态</th></tr></thead>
+    <tbody>
+    {% for m in dependents.required_by %}
+      <tr><td>{{ m.module_id }}</td><td>{{ "是" if m.enabled else "否" }}</td><td>{{ m.status }}</td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">没有模块声明 requires。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>规则引用</h3>
+  <table>
+    <thead><tr><th>规则</th><th>启用</th></tr></thead>
+    <tbody>
+    {% for r in dependents.rules %}
+      <tr><td>{{ r.id }}</td><td>{{ "是" if r.enabled else "否" }}</td></tr>
+    {% else %}
+      <tr><td colspan="2" class="muted">没有规则引用。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if dependents.tokens %}
+    <h3>令牌 scope（仅提示，不阻塞删除）</h3>
+    <ul>{% for t in dependents.tokens %}<li><code>{{ t.id }}</code> {{ t.name }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
 <div class="grid-2">
   <section class="panel"><h2>输入 schema</h2><pre class="code">{{ input_schema }}</pre></section>
   <section class="panel"><h2>输出 schema</h2><pre class="code">{{ output_schema }}</pre></section>

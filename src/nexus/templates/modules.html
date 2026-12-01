@@ -21,8 +21,8 @@
       <td><a href="/ui/modules/{{ m.id }}">{{ m.id }}</a></td>
       <td>{{ m.name }} <span class="muted">v{{ m.version }}</span></td>
       <td>{{ m.lifecycle }}</td>
-      <td><span class="badge {{ m.status }}">{{ m.status }}</span>{% if m.restart_required %} <span class="badge warning">待重启</span>{% endif %}</td>
-      <td class="muted">{{ m.capabilities|join(", ") or "—" }}</td>
+      <td><span class="badge {{ m.status }}">{{ m.status }}</span>{% if m.restart_required %} <span class="badge warning">待重启</span>{% endif %}{% if m.missing_requirements %} <span class="badge warning">缺依赖</span>{% endif %}</td>
+      <td class="muted">{{ m.published_capabilities|join(", ") or "未发布" }}</td>
       <td class="row-actions">
         <form method="post" action="/ui/modules/{{ m.id }}/actions/{{ 'disable' if m.enabled else 'enable' }}">
           <input type="hidden" name="csrf_token" value="{{ csrf }}">

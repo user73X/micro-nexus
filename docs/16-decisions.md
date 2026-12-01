@@ -144,3 +144,15 @@
 - 阶段四：管理 UI + 令牌/设置。
 - 阶段五：加固、可观测性、备份、测试与文档完善。
 - 每一阶段的验收标准见 `15-roadmap.md`。
+
+## ADR-026 V2 按能力发布，不随模块启用自动注册
+
+- **背景**：V1 的 `enable` 会绑定 manifest 中全部能力，无法只启用模块的一部分能力，也无法在模块启用后单独撤回某个能力。
+- **决策**：`enable` 只启用模块，不创建定义、不绑定 provider；新增按能力 `publish` / `unpublish`。`publish` 在定义不存在时按 manifest schema 创建，存在时校验 `schema_hash`，已有其他 provider 时返回 `capability_conflict`；同一模块重复发布幂等。发布选择持久化在 `module_capability_selections`，但 disabled 后重新 enable 不自动发布。
+- **后果**：模块可以在启用后按需暴露能力；UI/API 多一步发布操作；Hub 重启保持已有 provider 绑定，不回退到“重新启用即全部发布”。
+
+## ADR-027 V2 硬依赖 `requires`、依赖校验与能力删除
+
+- **背景**：V1 只有 advisory `consumes`，模块可以调用任意已注册能力，能力定义也没有删除入口；因此无法可靠判断“这个能力还有没有消费者”。
+- **决策**：新增模块级 `requires` 硬依赖；模块只能调用 `requires` 中声明的能力，否则 `undeclared_dependency`。能力定义只有无 provider、无 enabled 模块 `requires`、无 enabled 规则引用时才允许硬删除；disabled 模块/规则和 token scope 只告警。删除在事务中重查并审计；`scan` 对 missing 模块解绑 provider。
+- **后果**：依赖图可执行、删除校验可信；旧模块若调用未声明能力需要补 `requires`；删除后同名能力可被重新发布（删除前已保证无消费者）。完整流程见 `18-v2-capability-lifecycle.md`。

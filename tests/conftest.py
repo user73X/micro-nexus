@@ -16,6 +16,27 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_MODULES = ROOT / "modules"
 
 
+async def enable_and_publish(kernel: Kernel, module_id: str, capabilities: list[str] | None = None) -> dict:
+    await kernel.manager.enable(module_id)
+    if capabilities is None:
+        capabilities = [cap.decl.name for cap in kernel.manager.loaded[module_id].capabilities]
+    for name in capabilities:
+        await kernel.manager.publish(module_id, name)
+    return await kernel.manager.get_module(module_id)
+
+
+def api_enable_and_publish(
+    client: TestClient, headers: dict[str, str], module_id: str, capabilities: list[str]
+) -> None:
+    response = client.post(f"/api/v1/modules/{module_id}/enable", headers=headers)
+    assert response.status_code == 200, response.text
+    for name in capabilities:
+        response = client.post(
+            f"/api/v1/modules/{module_id}/capabilities/{name}/publish", headers=headers
+        )
+        assert response.status_code == 200, response.text
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(

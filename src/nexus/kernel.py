@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from .auth import AuthService
+from .capability_admin import CapabilityAdmin
 from .config import Settings
 from .db import Database
 from .events import EventService
@@ -18,8 +19,10 @@ from .store import (
     JobStore,
     ModuleStateStore,
     ModuleStore,
+    RequirementStore,
     RuleStateStore,
     RuleStore,
+    SelectionStore,
     TokenStore,
 )
 
@@ -39,6 +42,8 @@ class Kernel:
         self.event_store = EventStore(self.db)
         self.module_state = ModuleStateStore(self.db, max_value_bytes=settings.limits.max_state_value_bytes)
         self.rule_state = RuleStateStore(self.db)
+        self.requirements = RequirementStore(self.db)
+        self.selections = SelectionStore(self.db)
         self.token_store = TokenStore(self.db)
         self.events: EventService | None = None
         self.registry: CapabilityRegistry | None = None
@@ -46,6 +51,7 @@ class Kernel:
         self.manager: ModuleManager | None = None
         self.rules: RuleService | None = None
         self.scheduler: Scheduler | None = None
+        self.capability_admin: CapabilityAdmin | None = None
         self._started = False
 
     async def start(self) -> None:
@@ -59,6 +65,7 @@ class Kernel:
 
         self.events = EventService(self.settings, self.db)
         self.registry = CapabilityRegistry(self.settings, self.db, self.module_store, self.capability_store)
+        self.registry.requirements = self.requirements
         self.runtime = ModuleRuntime(
             self.settings, self.db, self.module_store, self.module_state, self.events, self.secret_box
         )
@@ -76,7 +83,23 @@ class Kernel:
             self.events,
         )
         self.manager = ModuleManager(
-            self.settings, self.db, self.module_store, self.registry, self.runtime, self.events
+            self.settings,
+            self.db,
+            self.module_store,
+            self.registry,
+            self.runtime,
+            self.events,
+            self.requirements,
+            self.selections,
+        )
+        self.capability_admin = CapabilityAdmin(
+            self.db,
+            self.registry,
+            self.capability_store,
+            self.module_store,
+            self.requirements,
+            self.selections,
+            self.events,
         )
         await self.manager.initialize()
         await self.runtime.start()

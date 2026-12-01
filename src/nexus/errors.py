@@ -73,6 +73,21 @@ class CapabilityConflict(NexusError):
     http_status = 409
 
 
+class CapabilityHasProvider(NexusError):
+    code = "capability_has_provider"
+    http_status = 409
+
+
+class CapabilityInUse(NexusError):
+    code = "capability_in_use"
+    http_status = 409
+
+
+class UndeclaredDependency(NexusError):
+    code = "undeclared_dependency"
+    http_status = 403
+
+
 class SchemaMismatch(NexusError):
     code = "schema_mismatch"
     http_status = 409

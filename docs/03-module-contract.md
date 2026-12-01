@@ -1,7 +1,8 @@
 # 03 模块契约
 
-> **状态**：设计基线 v1.0（2026-11-30）
-> **相关文档**：[README](../README.md) · [01-需求分析](01-requirements.md) · [02-系统架构](02-architecture.md) · [04-运行协议](04-runtime-protocol.md) · [05-能力模型](05-capability-model.md) · [16-设计决策](16-decisions.md)
+> **状态**：设计基线 v1.0（2026-11-30）；V2 变更（2026-12-01）
+> **V2 变更**：启用不再自动发布能力；新增 `requires` 硬依赖、按能力 publish/unpublish 与能力删除。V1 的启用/绑定流程以 [18-V2 能力生命周期](18-v2-capability-lifecycle.md) 为准。
+> **相关文档**：[README](../README.md) · [01-需求分析](01-requirements.md) · [02-系统架构](02-architecture.md) · [04-运行协议](04-runtime-protocol.md) · [05-能力模型](05-capability-model.md) · [16-设计决策](16-decisions.md) · [18-V2 能力生命周期](18-v2-capability-lifecycle.md)
 
 ## 1. 适用范围
 
@@ -58,7 +59,8 @@ modules/
 | `protocol` | 是 | integer | 运行协议版本；v1 固定 `1` |
 | `runtime` | 是 | object | 启动方式与生命周期，见 3.2 |
 | `provides` | 是 | array | 能力声明；on_demand 模块至少 1 项；resident 事件源可为空数组 |
-| `consumes` | 否 | array | 依赖的能力名，advisory，不是 ACL |
+| `requires` | 否 | array | 硬依赖能力名；模块只能调用声明过的能力；enabled 期间阻塞这些能力的删除（V2） |
+| `consumes` | 否 | array | V1 兼容字段；advisory，V2 不用于调用 ACL 或删除阻塞 |
 | `config` | 否 | object | `{ schema: <path> }`；省略表示无配置 |
 | `secrets` | 否 | array | 需要的密钥名；值不在 manifest 中 |
 | `permissions` | 否 | object | 声明式权限说明，仅审计/展示 |
@@ -121,11 +123,19 @@ modules/
 - `resident` 模块可以声明 0 个能力，作为纯事件源（例如 MQTT 桥）存在。
 - 能力名全局唯一性在启用时校验，而不是扫描时；见第 6 节。
 
-### 3.4 consumes
+### 3.4 requires 与 consumes
 
-- 可选数组，元素为能力名。
-- 仅用于 UI 依赖图、禁用 provider 前的告警、模块说明；**不是调用 ACL**。
-- 中枢不因 `consumes` 中缺少能力而阻止模块启用；实际调用关系以运行时审计为准。
+`requires`（V2，硬依赖）：
+
+- 元素为能力名；允许引用尚未注册或暂时 `no_provider` 的能力。
+- 模块调用能力时，该能力必须在 `requires` 中，否则返回 `undeclared_dependency`。
+- 模块 enabled 期间，其 `requires` 阻塞对应能力定义的删除；disabled 模块只告警。
+- 缺失依赖不阻塞 enable，但模块状态为 `degraded`，`missing_requirements` 记录缺失项。
+
+`consumes`（V1 兼容，advisory）：
+
+- 可选数组，元素为能力名；仅用于说明/依赖图提示。
+- V2 不使用它做调用 ACL 或删除阻塞；新模块应使用 `requires`。
 - 同名项不得重复。
 
 ### 3.5 config
@@ -333,6 +343,8 @@ workday.b.is_workday
 - 多来源是“多能力”，不是“同一能力多 provider”；消费方自行选择或合并，或由一个聚合模块提供新的单一能力。
 
 ## 6. 发现、启用、禁用、替换
+
+> **V2 行为变更**：本节描述 V1 的“启用即全量注册”；V2 改为“启用不发布、按能力 publish/unpublish”，并增加 `requires` 删除保护。以 [18-V2 能力生命周期](18-v2-capability-lifecycle.md) 为准。
 
 ### 6.1 启动扫描与 rescan
 

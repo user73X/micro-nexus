@@ -133,14 +133,18 @@ scope 是字符串，token 创建时由管理员选择；不允许 `admin:*` 发
 | GET | `/api/v1/modules` | session | 模块列表 |
 | GET | `/api/v1/modules/{id}` | session | 模块详情、manifest、状态、最近错误 |
 | POST | `/api/v1/modules/scan` | session | 重新扫描 `modules/` |
-| POST | `/api/v1/modules/{id}/enable` | session | 启用模块（注册/绑定能力），需 CSRF |
-| POST | `/api/v1/modules/{id}/disable` | session | 禁用模块（解绑能力），需 CSRF |
+| POST | `/api/v1/modules/{id}/enable` | session | 只启用模块，不发布能力，需 CSRF |
+| POST | `/api/v1/modules/{id}/disable` | session | 禁用模块并撤回全部 provider，需 CSRF |
+| POST | `/api/v1/modules/{id}/capabilities/{name}/publish` | session | 发布单个能力（V2），需 CSRF |
+| POST | `/api/v1/modules/{id}/capabilities/{name}/unpublish` | session | 撤回单个 provider，能力定义保留（V2），需 CSRF |
 | GET | `/api/v1/modules/{id}/config` | session | 读取配置（不含 secrets 值） |
 | PUT | `/api/v1/modules/{id}/config` | session | 保存配置（JSON Schema 校验），需 CSRF |
 | GET | `/api/v1/modules/{id}/logs` | session | 模块日志，支持 level/since/limit |
 | GET | `/api/v1/capabilities` | any | 能力目录；token 视图不含 provider |
 | GET | `/api/v1/capabilities/{name}` | any | 能力详情（schema/status）；token 视图不含 provider |
 | GET | `/api/v1/capabilities/{name}/status` | any | `active/no_provider/degraded/deprecated` |
+| GET | `/api/v1/capabilities/{name}/dependents` | session | required_by、规则引用、token scope、删除阻塞（V2） |
+| DELETE | `/api/v1/capabilities/{name}` | session | 删除能力定义；无 provider/无启用消费者才允许（V2），需 CSRF |
 | POST | `/api/v1/capabilities/{name}/invoke` | any | 同步/异步调用能力（scope 见 2.4） |
 | GET | `/api/v1/rules` | session | 规则列表（当前版本） |
 | POST | `/api/v1/rules` | session | 新建规则（生成 v1），需 CSRF |

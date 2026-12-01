@@ -31,21 +31,62 @@
     </dl>
   </section>
   <section class="panel">
-    <h2>能力</h2>
+    <h2>声明的能力</h2>
     <table>
-      <thead><tr><th>能力</th><th>状态</th><th>副作用</th></tr></thead>
+      <thead><tr><th>能力</th><th>状态</th><th>副作用</th><th>操作</th></tr></thead>
       <tbody>
       {% for c in capabilities %}
-        <tr><td><a href="/ui/capabilities/{{ c.name }}">{{ c.name }}</a></td>
-          <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
-          <td>{{ c.side_effects }}</td></tr>
+        <tr>
+          <td><a href="/ui/capabilities/{{ c.name }}">{{ c.name }}</a>{% if c.selected %} <span class="badge info">已选</span>{% endif %}</td>
+          <td><span class="badge {{ 'active' if c.published else ('warning' if c.definition_exists else 'disabled') }}">{{ c.status }}</span></td>
+          <td>{{ c.side_effects }}</td>
+          <td>
+            {% if module.enabled %}
+              {% if c.published %}
+                <form method="post" action="/ui/modules/{{ module.id }}/capabilities/{{ c.name }}/unpublish">
+                  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                  <button type="submit" class="ghost">撤回</button>
+                </form>
+              {% elif c.provider_module %}
+                <span class="muted">由 {{ c.provider_module }} 提供</span>
+              {% else %}
+                <form method="post" action="/ui/modules/{{ module.id }}/capabilities/{{ c.name }}/publish">
+                  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                  <button type="submit" class="primary">发布</button>
+                </form>
+              {% endif %}
+            {% else %}
+              <span class="muted">先启用模块</span>
+            {% endif %}
+          </td>
+        </tr>
       {% else %}
-        <tr><td colspan="3" class="muted">该模块没有声明能力（只能作为事件源）。</td></tr>
+        <tr><td colspan="4" class="muted">该模块没有声明能力（只能作为事件源）。</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </section>
 </div>
+
+<section class="panel">
+  <h2>硬依赖（requires）</h2>
+  {% if missing_requirements %}
+    <div class="alert warning">缺少能力：{{ missing_requirements|join(", ") }}。模块可以继续启用，但会标记为 degraded。</div>
+  {% endif %}
+  <table>
+    <thead><tr><th>能力</th><th>状态</th><th>提供者</th><th>满足</th></tr></thead>
+    <tbody>
+    {% for r in requirements %}
+      <tr><td><code>{{ r.name }}</code></td>
+        <td><span class="badge {{ 'active' if r.satisfied else 'warning' }}">{{ r.status }}</span></td>
+        <td>{{ r.provider_module or "—" }}</td>
+        <td>{{ "是" if r.satisfied else "否" }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">没有声明硬依赖。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 
 <section class="panel">
   <h2>配置</h2>

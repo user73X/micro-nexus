@@ -1,7 +1,8 @@
 # 05 能力模型
 
-> **状态**：设计基线 v1.0（2026-11-30）
-> **相关文档**：[README](../README.md) · [01-需求分析](01-requirements.md) · [02-系统架构](02-architecture.md) · [03-模块契约](03-module-contract.md) · [04-运行协议](04-runtime-protocol.md) · [16-设计决策](16-decisions.md)
+> **状态**：设计基线 v1.0（2026-11-30）；V2 变更（2026-12-01）
+> **V2 变更**：启用不再自动注册能力；新增 `requires` 硬依赖、按能力 publish/unpublish、能力定义删除与删除阻塞。本文的注册/绑定流程按 [18-V2 能力生命周期](18-v2-capability-lifecycle.md) 修订。
+> **相关文档**：[README](../README.md) · [01-需求分析](01-requirements.md) · [02-系统架构](02-architecture.md) · [03-模块契约](03-module-contract.md) · [04-运行协议](04-runtime-protocol.md) · [16-设计决策](16-decisions.md) · [18-V2 能力生命周期](18-v2-capability-lifecycle.md)
 
 ## 1. 定义与原则
 

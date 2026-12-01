@@ -163,6 +163,7 @@ class Manifest(BaseModel):
     protocol: Literal[1]
     runtime: RuntimeConfig
     provides: list[CapabilityDecl] = Field(default_factory=list)
+    requires: list[str] = Field(default_factory=list)
     consumes: list[str] = Field(default_factory=list)
     config: ConfigDecl | None = None
     secrets: list[SecretDecl] = Field(default_factory=list)
@@ -182,6 +183,18 @@ class Manifest(BaseModel):
     def _validate_version(cls, value: str) -> str:
         if not SEMVER_RE.match(value):
             raise ValueError(f"invalid semver: {value!r}")
+        return value
+
+    @field_validator("requires")
+    @classmethod
+    def _validate_requires(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for name in value:
+            if not CAPABILITY_NAME_RE.match(name):
+                raise ValueError(f"invalid required capability name: {name!r}")
+            if name in seen:
+                raise ValueError(f"duplicate required capability: {name!r}")
+            seen.add(name)
         return value
 
     @field_validator("consumes")

@@ -17,7 +17,14 @@
 | 能力 | capability | 模块对外提供的、注册到中枢的命名操作；有输入/输出 JSON Schema；全局唯一 |
 | 能力定义 | capability definition | 中枢持久化的契约：名称、输入/输出 schema、`side_effects`、`idempotent`、描述；首次注册后冻结 |
 | 提供者 | provider | 当前绑定到某个能力的模块；一个能力同一时刻最多一个提供者 |
-| 绑定 | binding | 模块启用时把自身注册为某能力的 provider；禁用/移除时解绑，能力定义保留 |
+| 绑定 | binding | 某模块成为能力的当前 provider；V2 由显式 `publish` 建立、`unpublish`/`disable` 解除，能力定义保留 |
+| 声明 | declared | 模块 manifest 中 `provides` 的能力名；尚未发布时定义可能不存在 |
+| 发布 | publish | V2 操作：创建/校验能力定义并绑定 provider；启用模块本身不发布 |
+| 撤回 | unpublish | 解除 provider 绑定，能力变 `no_provider`，定义保留 |
+| 删除能力 | delete capability | 无 provider、无 enabled 模块硬依赖、无 enabled 规则引用时硬删除能力定义 |
+| 硬依赖 | `requires` | 模块级声明的必需能力；模块只能调用其中能力，enabled 期间阻塞这些能力删除 |
+| 发布选择 | selection | 模块希望发布哪些能力；与 active provider 分离，disable 后保留，重新 enable 不自动发布 |
+| 缺失依赖 | `missing_requirements` | enabled 模块的 `requires` 中无定义/无 provider 的能力列表；模块状态降级 |
 | 能力注册表 | capability registry | 中枢维护的能力目录 + provider 绑定；是模块发现能力的唯一入口 |
 | 契约 | contract | 能力的名称、输入/输出 schema 与语义；能力名就是契约标识，不设路由版本号 |
 | schema | JSON Schema | 能力和配置的结构描述；v1 使用 JSON Schema 2020-12，自包含 |
@@ -74,13 +81,13 @@
 
 | 中文/标识 | 说明 |
 |---|---|
-| `disabled` | 模块已登记但未启用；不注册能力 |
+| `disabled` | 模块已登记但未启用；不发布能力 |
 | `starting` | 子进程已拉起，等待 `init` 握手 |
 | `ready` | 模块可用；on_demand 未运行时也表示“可被拉起” |
-| `degraded` | provider 已绑定但健康异常/持续失败；调用可能失败 |
+| `degraded` | provider 已绑定但健康异常，或 enabled 模块缺少 `requires` 能力；调用可能失败 |
 | `failed` | 启动或运行失败；等待重试或人工处理 |
 | `conflict` | 模块 ID 重复或无法自动解决的冲突；不绑定能力，需管理员修正 |
-| `missing` | 模块目录消失；自动解绑能力，定义保留 |
+| `missing` | 模块目录消失；自动解绑 provider，定义保留 |
 | `stopping` | 正在优雅关闭/杀进程 |
 | `restart_required` | 标志位（不是状态）：manifest 已变化，需禁用/启用后生效 |
 | `capability_not_found` | 能力从未注册到中枢 |
@@ -88,15 +95,18 @@
 | `capability.unbound` | 系统事件：能力被解绑；UI 告警键为 `capability.no_provider` |
 | `deprecated` | 能力/能力名已标记弃用；与 `active`/`no_provider`/`degraded` 独立，仍可调用但 UI 提示迁移 |
 | `provider_unavailable` | 有 provider，但模块启动失败/重启中/不可用；通常可重试 |
-| `capability_conflict` | 同名能力已有 provider，第二个模块启用失败 |
+| `capability_conflict` | 同名能力已有 provider，第二个模块发布失败 |
 | `schema_mismatch` | 同名能力的 schema/语义与已冻结定义不一致 |
+| `capability_has_provider` | 删除能力时仍有 provider；先 unpublish/disable |
+| `capability_in_use` | 删除能力时仍被 enabled 模块 `requires` 或 enabled 规则引用 |
+| `undeclared_dependency` | 模块调用了未在 `requires` 中声明的能力 |
 | `invalid_input` / `invalid_output` | 输入/输出不符合能力 schema |
 | `timeout` | 超过调用预算 |
 | `cancelled` | 调用被取消 |
 | `provider_error` | 模块执行返回错误；details 中可带模块侧错误信息 |
 | `depth_exceeded` / `cycle_detected` | 调用链超过深度 5 / 检测到环 |
 | `secret_missing` | manifest 声明的必需 secret 缺失 |
-| `hot swap` | 能力提供者热切换；**v1 不支持**，替换是“停旧→启新”的受控替换 |
+| `hot swap` | 能力提供者热切换；**V1/V2 不支持**，替换是“停旧→启新”的受控替换 |
 
 ## 5. 安全与鉴权
 

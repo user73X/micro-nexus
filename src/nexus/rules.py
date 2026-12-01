@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
@@ -361,15 +362,40 @@ class RuleService:
         item["enabled"] = bool(item["enabled"])
         return item
 
-    async def set_enabled(self, rule_id: str, enabled: bool, *, actor: str = "admin") -> None:
+    async def set_enabled(self, rule_id: str, enabled: bool, *, actor: str = "admin") -> list[dict[str, str]]:
         record = await self.store.get_current(rule_id)
         if record is None:
             raise RuleInvalid(f"rule not found: {rule_id}")
+        warnings: list[dict[str, str]] = []
+        if enabled:
+            try:
+                model = RuleModel.model_validate(json.loads(record["parsed_json"]))
+            except Exception as exc:
+                raise RuleInvalid(f"rule data is invalid: {exc}") from exc
+            missing: list[str] = []
+            for action in model.actions:
+                if not isinstance(action, CallAction):
+                    continue
+                try:
+                    capability = await self.registry.get_capability(action.capability, include_provider=False)
+                except Exception:
+                    missing.append(action.capability)
+                    continue
+                if capability["status"] in {"no_provider", "degraded", "deprecated"}:
+                    warnings.append(
+                        {"code": "capability_unavailable", "capability": action.capability, "status": capability["status"]}
+                    )
+            if missing:
+                raise RuleInvalid(
+                    "rule references capabilities that are not registered: " + ", ".join(sorted(missing)),
+                    details={"missing_capabilities": sorted(missing)},
+                )
         await self.store.set_enabled(rule_id, enabled)
         if enabled:
             for key in ("__scheduler.next_due_at", "__scheduler.last_scheduled_for"):
                 await self.rule_state.delete(rule_id, key)
         await self.db.audit("admin", actor, "rule.enable" if enabled else "rule.disable", rule_id)
+        return warnings
 
     async def delete(self, rule_id: str, *, actor: str = "admin") -> None:
         record = await self.store.get_current(rule_id)
