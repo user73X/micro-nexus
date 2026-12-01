@@ -5,6 +5,12 @@
   <h1>{{ module.name }}</h1>
   <div class="actions">
     <a class="button" href="/ui/modules">返回</a>
+    {% if module.status == 'missing' %}
+    <form method="post" action="/ui/modules/{{ module.id }}/actions/forget">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="danger" type="submit">从系统移除</button>
+    </form>
+    {% else %}
     <form method="post" action="/ui/modules/{{ module.id }}/actions/{{ 'disable' if module.enabled else 'enable' }}">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
       <button class="{{ 'danger' if module.enabled else 'primary' }}" type="submit">{{ '禁用' if module.enabled else '启用' }}</button>
@@ -13,8 +19,13 @@
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
       <button class="ghost" type="submit">重启</button>
     </form>{% endif %}
+    {% endif %}
   </div>
 </div>
+
+{% if module.status == 'missing' %}
+<div class="alert warning">模块目录或 manifest 已丢失。重启 Hub 会自动从系统移除；也可以点击“从系统移除”立即清理。清理会删除该模块的配置、密钥和私有状态，能力定义保留为 no_provider。</div>
+{% endif %}
 
 <div class="detail-grid">
   <section class="panel">

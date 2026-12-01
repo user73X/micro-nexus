@@ -10,7 +10,7 @@
     </form>
   </div>
 </div>
-<p class="muted">新模块默认禁用；启用会注册能力。同名能力冲突会拒绝启用。</p>
+<p class="muted">新模块默认禁用；启用不会自动发布能力，需要在模块详情中按能力发布。目录丢失的模块可以立即移除，或在重启 Hub 时自动清理。</p>
 
 <section class="panel">
 <table>
@@ -24,6 +24,12 @@
       <td><span class="badge {{ m.status }}">{{ m.status }}</span>{% if m.restart_required %} <span class="badge warning">待重启</span>{% endif %}{% if m.missing_requirements %} <span class="badge warning">缺依赖</span>{% endif %}</td>
       <td class="muted">{{ m.published_capabilities|join(", ") or "未发布" }}</td>
       <td class="row-actions">
+        {% if m.status == 'missing' %}
+        <form method="post" action="/ui/modules/{{ m.id }}/actions/forget">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit" class="danger">移除</button>
+        </form>
+        {% else %}
         <form method="post" action="/ui/modules/{{ m.id }}/actions/{{ 'disable' if m.enabled else 'enable' }}">
           <input type="hidden" name="csrf_token" value="{{ csrf }}">
           <button type="submit" class="{{ 'danger' if m.enabled else 'primary' }}">{{ '禁用' if m.enabled else '启用' }}</button>
@@ -32,6 +38,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf }}">
           <button type="submit" class="ghost">重启</button>
         </form>{% endif %}
+        {% endif %}
       </td>
     </tr>
   {% else %}

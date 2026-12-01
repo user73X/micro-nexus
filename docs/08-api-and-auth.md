@@ -135,6 +135,7 @@ scope 是字符串，token 创建时由管理员选择；不允许 `admin:*` 发
 | POST | `/api/v1/modules/scan` | session | 重新扫描 `modules/` |
 | POST | `/api/v1/modules/{id}/enable` | session | 只启用模块，不发布能力，需 CSRF |
 | POST | `/api/v1/modules/{id}/disable` | session | 禁用模块并撤回全部 provider，需 CSRF |
+| POST | `/api/v1/modules/{id}/forget` | session | 立即移除 missing 模块及其配置/密钥/状态（V2.1），需 CSRF |
 | POST | `/api/v1/modules/{id}/capabilities/{name}/publish` | session | 发布单个能力（V2），需 CSRF |
 | POST | `/api/v1/modules/{id}/capabilities/{name}/unpublish` | session | 撤回单个 provider，能力定义保留（V2），需 CSRF |
 | GET | `/api/v1/modules/{id}/config` | session | 读取配置（不含 secrets 值） |

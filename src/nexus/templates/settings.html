@@ -32,4 +32,23 @@
     </dl>
   </section>
 </div>
+
+<section class="panel">
+  <h2>修改密码</h2>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <p class="muted">修改成功后所有当前会话会失效，需要使用新密码重新登录。新密码至少 12 个字符。</p>
+  <form method="post" action="/ui/settings/password" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>当前密码
+      <input type="password" name="old_password" autocomplete="current-password" required>
+    </label>
+    <label>新密码
+      <input type="password" name="new_password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <label>确认新密码
+      <input type="password" name="confirm_password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <button type="submit" class="primary">修改密码</button>
+  </form>
+</section>
 {% endblock %}

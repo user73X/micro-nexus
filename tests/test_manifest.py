@@ -8,10 +8,11 @@ from nexus.errors import ManifestInvalid
 from nexus.manifest import load_manifest, scan_module_root
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_MODULES = ROOT / "tests" / "fixtures" / "modules"
 
 
 def test_load_demo_manifest() -> None:
-    loaded = load_manifest(ROOT / "modules" / "demo-echo")
+    loaded = load_manifest(FIXTURE_MODULES / "demo-echo")
     assert loaded.manifest.id == "demo-echo"
     assert loaded.manifest.runtime.lifecycle == "on_demand"
     names = {cap.decl.name for cap in loaded.capabilities}
@@ -20,7 +21,7 @@ def test_load_demo_manifest() -> None:
 
 
 def test_scan_module_root() -> None:
-    paths = scan_module_root(ROOT / "modules")
+    paths = scan_module_root(FIXTURE_MODULES)
     ids = {load_manifest(path).manifest.id for path in paths}
     assert {"demo-echo", "demo-client"} <= ids
 

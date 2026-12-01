@@ -66,7 +66,8 @@ def _render(request: Request, template: str, context: dict[str, Any], *, session
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request) -> HTMLResponse:
-    return _render(request, "login.html", {"error": None})
+    message = "密码已修改，请使用新密码重新登录。" if request.query_params.get("changed") else None
+    return _render(request, "login.html", {"error": None, "message": message})
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -218,6 +219,9 @@ async def module_action(request: Request, module_id: str, action: str) -> Redire
         await kernel.manager.disable(module_id)
     elif action == "restart":
         await kernel.manager.restart(module_id)
+    elif action == "forget":
+        await kernel.manager.forget(module_id)
+        return RedirectResponse(url="/ui/modules", status_code=303)
     else:
         raise NotFound(f"unknown action: {action}")
     return RedirectResponse(url=f"/ui/modules/{module_id}", status_code=303)
@@ -635,9 +639,45 @@ async def settings_page(request: Request) -> HTMLResponse:
     return _render(
         request,
         "settings.html",
-        {"active": "settings", "settings": kernel.settings},
+        {"active": "settings", "settings": kernel.settings, "error": None},
         session=session,
     )
+
+
+@router.post("/settings/password", response_class=HTMLResponse)
+async def settings_password(request: Request) -> HTMLResponse:
+    session = await _require_session(request)
+    if isinstance(session, RedirectResponse):
+        return session
+    form = await _form(request, session)
+    kernel = _kernel(request)
+    old_password = str(form.get("old_password", ""))
+    new_password = str(form.get("new_password", ""))
+    confirm_password = str(form.get("confirm_password", ""))
+    if new_password != confirm_password:
+        return _render(
+            request,
+            "settings.html",
+            {"active": "settings", "settings": kernel.settings, "error": "两次输入的新密码不一致"},
+            session=session,
+            status_code=400,
+        )
+    try:
+        assert kernel.auth is not None
+        await kernel.auth.change_password(old_password, new_password)
+    except NexusError as exc:
+        return _render(
+            request,
+            "settings.html",
+            {"active": "settings", "settings": kernel.settings, "error": exc.message},
+            session=session,
+            status_code=400,
+        )
+    await kernel.db.audit("admin", kernel.settings.admin_username, "auth.password", "admin")
+    response = RedirectResponse(url="/ui/login?changed=1", status_code=303)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(CSRF_COOKIE, path="/")
+    return response
 
 
 @router.post("/settings", response_class=HTMLResponse)

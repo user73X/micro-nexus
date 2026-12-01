@@ -183,3 +183,23 @@ V2 迁移 `0002_v2_capability_lifecycle.sql` 新增：
 - 旧模块若不声明 `requires` 却调用能力，V2 会返回 `undeclared_dependency`；这是有意的行为变更，模块需要补声明。
 - 旧的 `consumes` 不影响 V2 删除/调用，不建议新模块使用。
 - 现有测试覆盖：启用不发布、选择性发布、冲突、撤回、硬依赖阻塞删除、规则阻塞删除、undeclared 调用、缺依赖 degraded、发布偏好持久化、restart 保持绑定。
+
+## 10. 运维补充（V2.1）
+
+### 10.1 模块目录丢失
+
+- 运行中的 `POST /modules/scan` 发现目录/manifest 消失：模块标记 `missing`、解绑 provider、停止进程；配置、密钥和私有状态暂时保留，便于排查。
+- Hub 启动时扫描会**移除** missing 模块行及其配置、密钥、私有状态；能力定义保留为 `no_provider`，可手动删除或由其他模块重新发布。
+- 启动扫描有 manifest 解析错误时，不执行自动移除，避免把临时损坏的模块目录当成删除。
+- 模块详情/列表对 missing 模块显示“从系统移除”，调用 `POST /api/v1/modules/{id}/forget` 立即清理；missing 模块的 enable/restart 返回 `module_missing`，不再进入加载/启动流程。
+- 清理会删除模块配置；若只是临时移走模块，应先移回再重启或重新扫描。
+
+### 10.2 模块配置持久化
+
+- 模块配置存于 `module_configs`，`set_config` 通过 UPSERT 持久化；Hub 重启后 `get_config` 和模块 `init.config` 都从数据库读取。
+- 生产环境必须把 `NEXUS_DATA_DIR` 指向持久化卷（Docker 默认 `/data`）。`docker-compose.yml` 中使用 `./data` 会把数据库写进容器可写层，容器重建后配置和数据库一起丢失。
+
+### 10.3 修改密码
+
+- Web UI“设置”页提供当前密码、新密码、确认新密码；调用现有 `AuthService.change_password`，至少 12 字符。
+- 修改成功后 session epoch 递增，所有既有会话失效，跳转登录页并提示使用新密码。

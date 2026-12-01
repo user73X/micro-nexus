@@ -2,7 +2,7 @@
 
 > 状态：设计基线 v1.0，2026-11-30  
 > 实现备注（v1）：管理台采用 Jinja2 服务端渲染 + 少量原生 JS；HTMX 作为后续渐进增强，不引入 Node 构建链。API 与管理台解耦，后续可替换为 SPA。
-> **V2**：模块详情增加“按能力发布/撤回”和 `requires` 满足状态；能力详情增加 required_by、规则引用、token 提示与删除按钮。详见 [18-V2 能力生命周期](18-v2-capability-lifecycle.md)。
+> **V2**：模块详情增加“按能力发布/撤回”和 `requires` 满足状态；能力详情增加 required_by、规则引用、token 提示与删除按钮；设置页增加修改密码。详见 [18-V2 能力生命周期](18-v2-capability-lifecycle.md)。
 > 相关文档：[02 系统架构](02-architecture.md) · [06 调度与规则](06-scheduling-and-rules.md) · [07 状态与事件](07-state-and-events.md) · [08 API 与鉴权](08-api-and-auth.md) · [11 安全模型](11-security.md)
 
 ## 1. 定位

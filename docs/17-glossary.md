@@ -100,6 +100,7 @@
 | `capability_has_provider` | 删除能力时仍有 provider；先 unpublish/disable |
 | `capability_in_use` | 删除能力时仍被 enabled 模块 `requires` 或 enabled 规则引用 |
 | `undeclared_dependency` | 模块调用了未在 `requires` 中声明的能力 |
+| `module_missing` | 模块目录/manifest 已丢失；enable/restart 拒绝执行，可扫描后移除 |
 | `invalid_input` / `invalid_output` | 输入/输出不符合能力 schema |
 | `timeout` | 超过调用预算 |
 | `cancelled` | 调用被取消 |

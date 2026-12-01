@@ -73,6 +73,11 @@ class CapabilityConflict(NexusError):
     http_status = 409
 
 
+class ModuleMissing(NexusError):
+    code = "module_missing"
+    http_status = 409
+
+
 class CapabilityHasProvider(NexusError):
     code = "capability_has_provider"
     http_status = 409

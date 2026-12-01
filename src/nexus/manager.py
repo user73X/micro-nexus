@@ -9,7 +9,7 @@ from jsonschema import ValidationError as JsonSchemaValidationError
 
 from .config import Settings
 from .db import Database
-from .errors import ConfigInvalid, Conflict, ManifestInvalid, NotFound, ProviderUnavailable
+from .errors import ConfigInvalid, Conflict, ManifestInvalid, ModuleMissing, NotFound, ProviderUnavailable
 from .events import EventService
 from .manifest import LoadedManifest, load_manifest, scan_module_root
 from .registry import CapabilityRegistry
@@ -41,7 +41,7 @@ class ModuleManager:
         self.selections = selections
         self.loaded: dict[str, LoadedManifest] = {}
 
-    async def scan(self) -> dict[str, Any]:
+    async def scan(self, *, prune_missing: bool = False) -> dict[str, Any]:
         found: dict[str, LoadedManifest] = {}
         errors: list[dict[str, str]] = []
         for path in scan_module_root(self.settings.modules_dir):
@@ -87,27 +87,72 @@ class ModuleManager:
             self.loaded[module_id] = loaded
             self.runtime.register(loaded)
 
-        for module_id, row in existing.items():
-            if module_id not in found:
-                if row["enabled"]:
-                    await self.registry.unbind_module(module_id)
-                    await self.runtime.stop(module_id)
-                await self.requirements.set_for_module(module_id, [])
-                self.loaded.pop(module_id, None)
-                self.runtime.unregister(module_id)
-                if row["status"] != "missing":
-                    await self.modules.set_status(module_id, "missing", "module directory or manifest not found")
-                if row["enabled"]:
-                    await self.modules.set_enabled(module_id, False, status="missing")
+        missing = [module_id for module_id in existing if module_id not in found]
+        pruned: list[str] = []
+        for module_id in missing:
+            row = existing[module_id]
+            if prune_missing and not errors:
+                await self._purge_module(module_id, row, reason="missing at startup")
+                pruned.append(module_id)
+                continue
+            await self._mark_missing(module_id, row)
 
         return {
             "discovered": discovered,
             "found": sorted(found),
+            "missing": missing,
+            "pruned": pruned,
             "errors": errors,
         }
 
+    async def _mark_missing(self, module_id: str, row: dict[str, Any]) -> None:
+        await self.registry.unbind_module(module_id)
+        await self.runtime.stop(module_id)
+        await self.requirements.set_for_module(module_id, [])
+        self.loaded.pop(module_id, None)
+        self.runtime.unregister(module_id)
+        if row["status"] != "missing":
+            await self.modules.set_status(module_id, "missing", "module directory or manifest not found")
+        if row["enabled"]:
+            await self.modules.set_enabled(module_id, False, status="missing")
+
+    async def _purge_module(self, module_id: str, row: dict[str, Any], *, reason: str) -> None:
+        """Remove a missing module and its private persistence.
+
+        Capability definitions are intentionally kept as no_provider contracts;
+        they can be deleted explicitly through the capability lifecycle.
+        """
+        await self.registry.unbind_module(module_id)
+        await self.runtime.stop(module_id)
+        await self.requirements.set_for_module(module_id, [])
+        await self.db.execute("DELETE FROM module_state WHERE module_id=?", (module_id,))
+        await self.modules.delete(module_id)
+        self.loaded.pop(module_id, None)
+        self.runtime.unregister(module_id)
+        await self.db.write_log(
+            "WARNING",
+            "nexus.manager",
+            f"removed missing module {module_id} ({reason}); config/secrets/state were deleted",
+        )
+        await self.db.audit(
+            "system",
+            "nexus.manager",
+            "module.prune",
+            module_id,
+            details={"reason": reason, "previous_status": row["status"]},
+        )
+
+    async def forget(self, module_id: str) -> dict[str, Any]:
+        row = await self.modules.get(module_id)
+        if row is None:
+            raise NotFound(f"module not found: {module_id}")
+        if row["status"] != "missing":
+            raise Conflict(f"only missing modules can be removed: {module_id}")
+        await self._purge_module(module_id, row, reason="removed by admin")
+        return {"removed": True, "module_id": module_id}
+
     async def initialize(self) -> None:
-        await self.scan()
+        await self.scan(prune_missing=True)
         for row in await self.modules.list():
             if not row["enabled"]:
                 continue
@@ -131,8 +176,12 @@ class ModuleManager:
             await self._refresh_status(module_id)
 
     async def _load(self, module_id: str) -> LoadedManifest:
-        if module_id in self.loaded:
-            return self.loaded[module_id]
+        cached = self.loaded.get(module_id)
+        if cached is not None:
+            if cached.module_dir.exists() and (cached.module_dir / "module.yaml").exists():
+                return cached
+            self.loaded.pop(module_id, None)
+            self.runtime.unregister(module_id)
         for path in scan_module_root(self.settings.modules_dir):
             try:
                 loaded = load_manifest(path)
@@ -262,10 +311,19 @@ class ModuleManager:
         for module_id in set(module_ids):
             await self._refresh_status(module_id)
 
+    @staticmethod
+    def _reject_missing(row: dict[str, Any], module_id: str) -> None:
+        if row["status"] == "missing":
+            raise ModuleMissing(
+                f"module directory is missing: {module_id}; restart the hub to prune it or remove it explicitly",
+                details={"module_id": module_id},
+            )
+
     async def enable(self, module_id: str) -> dict[str, Any]:
         row = await self.modules.get(module_id)
         if row is None:
             raise NotFound(f"module not found: {module_id}")
+        self._reject_missing(row, module_id)
         if row["enabled"]:
             return await self.get_module(module_id)
         loaded = await self._load(module_id)
@@ -289,6 +347,8 @@ class ModuleManager:
         row = await self.modules.get(module_id)
         if row is None:
             raise NotFound(f"module not found: {module_id}")
+        if row["status"] == "missing":
+            return await self.get_module(module_id)
         names = await self.registry.unbind_module(module_id)
         await self.runtime.stop(module_id)
         await self.modules.set_enabled(module_id, False, status="disabled")
@@ -306,6 +366,7 @@ class ModuleManager:
         row = await self.modules.get(module_id)
         if row is None:
             raise NotFound(f"module not found: {module_id}")
+        self._reject_missing(row, module_id)
         if not row["enabled"]:
             raise Conflict(f"module is not enabled: {module_id}")
         loaded = await self._load(module_id)
@@ -334,6 +395,10 @@ class ModuleManager:
         return {"unpublished": bool(removed), "module_id": module_id, "capability": capability_name}
 
     async def set_config(self, module_id: str, config: dict[str, Any]) -> None:
+        row = await self.modules.get(module_id)
+        if row is None:
+            raise NotFound(f"module not found: {module_id}")
+        self._reject_missing(row, module_id)
         loaded = await self._load(module_id)
         if loaded.config_schema is not None:
             try:
@@ -356,6 +421,7 @@ class ModuleManager:
         row = await self.modules.get(module_id)
         if row is None:
             raise NotFound(f"module not found: {module_id}")
+        self._reject_missing(row, module_id)
         if not row["enabled"]:
             return await self.enable(module_id)
         loaded = await self._load(module_id)

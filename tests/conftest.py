@@ -13,7 +13,7 @@ from nexus.config import Settings
 from nexus.kernel import Kernel
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_MODULES = ROOT / "modules"
+SOURCE_MODULES = ROOT / "tests" / "fixtures" / "modules"
 
 
 async def enable_and_publish(kernel: Kernel, module_id: str, capabilities: list[str] | None = None) -> dict:

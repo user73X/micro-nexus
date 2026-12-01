@@ -235,6 +235,13 @@ async def restart_module(module_id: str, request: Request, kernel: Kernel = Depe
     return await kernel.manager.restart(module_id)
 
 
+@router.post("/modules/{module_id}/forget")
+async def forget_module(module_id: str, request: Request, kernel: Kernel = Depends(get_kernel)) -> dict[str, Any]:
+    await require_admin(request)
+    assert kernel.manager is not None
+    return await kernel.manager.forget(module_id)
+
+
 @router.post("/modules/{module_id}/capabilities/{capability_name}/publish")
 async def publish_module_capability(
     module_id: str, capability_name: str, request: Request, kernel: Kernel = Depends(get_kernel)

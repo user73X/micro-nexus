@@ -11,6 +11,7 @@
     <div class="brand large">micro<span>nexus</span></div>
     <p class="muted">能力契约驱动的调度中枢</p>
     {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+    {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
     <form method="post" action="/ui/login" class="stack">
       <label>管理员密码
         <input type="password" name="password" autofocus required>
